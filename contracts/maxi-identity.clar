@@ -28,3 +28,59 @@
     listing-amount: uint,
   }
 )
+
+(define-map name-marketplace
+  { name: (string-ascii 255) }
+  {
+    buyer: principal,
+    purchase-amount: uint,
+  }
+)
+
+;; data vars
+;;
+;; Variables
+(define-data-var base-fee uint u10000000) ;; 0.1 STX default fee
+(define-data-var min-validity-period uint u31536000) ;; 1 year in seconds
+(define-data-var max-validity-period uint u157680000) ;; 5 years in seconds
+
+;; data maps
+;;
+;; Helper function to get current block height as a pseudo-timestamp
+(define-read-only (current-time)
+  (default-to u0 (get-stacks-block-info? time stacks-block-height))
+)
+
+;; public functions
+;;
+;; Utility Functions
+(define-read-only (is-lowercase-letter (char (string-ascii 1)))
+  (or
+    (is-eq char "a")
+    (is-eq char "b")
+    (is-eq char "c")
+    (is-eq char "d")
+    (is-eq char "e")
+    (is-eq char "f")
+    (is-eq char "g")
+    (is-eq char "h")
+    (is-eq char "i")
+    (is-eq char "j")
+    (is-eq char "k")
+    (is-eq char "l")
+    (is-eq char "m")
+    (is-eq char "n")
+    (is-eq char "o")
+    (is-eq char "p")
+    (is-eq char "q")
+    (is-eq char "r")
+    (is-eq char "s")
+    (is-eq char "t")
+    (is-eq char "u")
+    (is-eq char "v")
+    (is-eq char "w")
+    (is-eq char "x")
+    (is-eq char "y")
+    (is-eq char "z")
+  )
+)
