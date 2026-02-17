@@ -256,3 +256,48 @@
     )
   )
 )
+
+(define-read-only (is-valid-name (name (string-ascii 255)))
+  (let (
+      (name-len (len name))
+      (first-char (unwrap-panic (element-at name u0)))
+      (last-char (unwrap-panic (element-at name (- name-len u1))))
+    )
+    (and
+      (>= name-len u3) ;; Minimum 3 characters
+      (<= name-len u64) ;; Maximum 64 characters
+      (not (is-eq first-char "-")) ;; Cannot start with hyphen
+      (not (is-eq last-char "-")) ;; Cannot end with hyphen
+      (has-valid-name-chars name)
+    )
+  )
+)
+
+(define-read-only (get-name-info (name (string-ascii 255)))
+  (begin
+    (asserts! (is-valid-name name) ERR-INVALID-NAME)
+    (ok (unwrap! (map-get? name-registry { name: name }) ERR-NAME-NOT-FOUND))
+  )
+)
+
+(define-public (register-name
+    (name (string-ascii 255))
+    (period uint)
+  )
+  (begin
+    ;; Validate name format first
+    (asserts! (is-valid-name name) ERR-INVALID-NAME)
+
+    ;; Check name availability 
+    (asserts! (is-none (map-get? name-registry { name: name }))
+      ERR-NAME-UNAVAILABLE
+    )
+
+    ;; Validate registration period
+    (asserts!
+      (and
+        (>= period (var-get min-validity-period))
+        (<= period (var-get max-validity-period))
+      )
+      ERR-INVALID-NAME
+    )
