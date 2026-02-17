@@ -84,3 +84,41 @@
     (is-eq char "z")
   )
 )
+
+;; read only functions
+;;
+(define-read-only (is-number (char (string-ascii 1)))
+  (or
+    (is-eq char "0")
+    (is-eq char "1")
+    (is-eq char "2")
+    (is-eq char "3")
+    (is-eq char "4")
+    (is-eq char "5")
+    (is-eq char "6")
+    (is-eq char "7")
+    (is-eq char "8")
+    (is-eq char "9")
+  )
+)
+
+;; private functions
+;;
+(define-read-only (is-valid-character (char (string-ascii 1)))
+  (or
+    (is-lowercase-letter char)
+    (is-number char)
+    (is-eq char "-")
+  )
+)
+
+;; Helper function to check a specific character in the name
+(define-private (check-name-char
+    (name (string-ascii 255))
+    (index uint)
+  )
+  (if (>= index (len name))
+    true
+    (is-valid-character (unwrap-panic (element-at name index)))
+  )
+)
