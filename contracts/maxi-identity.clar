@@ -301,3 +301,51 @@
       )
       ERR-INVALID-NAME
     )
+
+    ;; Calculate total cost
+    (let (
+        (registration-cost (* (var-get base-fee) (/ period u31536000))) ;; Pro-rate by year
+        (current-timestamp (current-time))
+      )
+      ;; Transfer registration fee
+      (try! (stx-transfer? registration-cost tx-sender ADMIN-ACCOUNT))
+
+      ;; Register name
+      (ok (map-set name-registry { name: name } {
+        holder: tx-sender,
+        validity: (+ current-timestamp period),
+        listing-amount: u0,
+      }))
+    )
+  )
+)
+
+(define-public (extend-validity
+    (name (string-ascii 255))
+    (additional-period uint)
+  )
+  (begin
+    ;; Validate name format first
+    (asserts! (is-valid-name name) ERR-INVALID-NAME)
+
+    ;; Get and verify name info
+    (let (
+        (name-info (try! (get-name-info name)))
+        (current-holder (get holder name-info))
+        (current-validity (get validity name-info))
+        (extension-cost (* (var-get base-fee) (/ additional-period u31536000)))
+        (current-timestamp (current-time))
+      )
+      ;; Validate caller is holder
+      (asserts! (is-eq current-holder tx-sender) ERR-UNAUTHORIZED)
+
+      ;; Transfer extension fee
+      (try! (stx-transfer? extension-cost tx-sender ADMIN-ACCOUNT))
+
+      ;; Update name validity
+      (ok (map-set name-registry { name: name }
+        (merge name-info { validity: (+ current-timestamp additional-period) })
+      ))
+    )
+  )
+)
