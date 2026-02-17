@@ -208,3 +208,51 @@
     (check-name-char name u63)
   )
 )
+
+(define-read-only (has-valid-name-chars (name (string-ascii 255)))
+  (let ((name-len (len name)))
+    (and
+      ;; Check first 4 characters
+      (is-valid-character (unwrap-panic (element-at name u0)))
+      (is-valid-character (unwrap-panic (element-at name u1)))
+      (is-valid-character (unwrap-panic (element-at name u2)))
+      (is-valid-character (unwrap-panic (element-at name u3)))
+      ;; Check remaining characters in groups
+      (or
+        (<= name-len u4)
+        (and
+          (>= name-len u5)
+          (validate-chars-group-1 name)
+          (or
+            (<= name-len u16)
+            (and
+              (>= name-len u17)
+              (validate-chars-group-2 name)
+              (or
+                (<= name-len u28)
+                (and
+                  (>= name-len u29)
+                  (validate-chars-group-3 name)
+                  (or
+                    (<= name-len u40)
+                    (and
+                      (>= name-len u41)
+                      (validate-chars-group-4 name)
+                      (or
+                        (<= name-len u52)
+                        (and
+                          (>= name-len u53)
+                          (validate-chars-group-5 name)
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+)
