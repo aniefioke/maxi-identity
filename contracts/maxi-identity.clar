@@ -14,6 +14,7 @@
 (define-constant ERR-INVALID-NAME (err u103))
 (define-constant ERR-TRANSACTION-FAILED (err u104))
 (define-constant ERR-PAYMENT-REQUIRED (err u105))
+(define-constant ERR-CANNOT-TRANSFER-TO-SELF (err u106))
 
 ;; token definitions
 
@@ -37,12 +38,23 @@
   }
 )
 
+(define-map name-transfer-history
+  { name: (string-ascii 255), transfer-id: uint }
+  {
+    from: principal,
+    to: principal,
+    timestamp: uint,
+    block-height: uint
+  }
+)
+
 ;; data vars
 ;;
 ;; Variables
 (define-data-var base-fee uint u10000000) ;; 0.1 STX default fee
 (define-data-var min-validity-period uint u31536000) ;; 1 year in seconds
 (define-data-var max-validity-period uint u157680000) ;; 5 years in seconds
+(define-data-var transfer-counter uint u0)
 
 ;; data maps
 ;;
@@ -52,6 +64,8 @@
 )
 
 ;; public functions
+
+
 ;;
 ;; Utility Functions
 (define-read-only (is-lowercase-letter (char (string-ascii 1)))
@@ -280,6 +294,13 @@
   )
 )
 
+(define-read-only (get-name-transfer-history
+    (name (string-ascii 255))
+    (transfer-id uint)
+  )
+  (map-get? name-transfer-history { name: name, transfer-id: transfer-id })
+)
+
 (define-public (register-name
     (name (string-ascii 255))
     (period uint)
@@ -347,5 +368,63 @@
         (merge name-info { validity: (+ current-timestamp additional-period) })
       ))
     )
+  )
+)
+
+
+(define-public (transfer-name
+    (name (string-ascii 255))
+    (new-holder principal)
+  )
+  (begin
+    ;; Validate name format first
+    (asserts! (is-valid-name name) ERR-INVALID-NAME)
+
+    ;; Get and verify name info
+    (let (
+        (name-info (try! (get-name-info name)))
+        (current-holder (get holder name-info))
+        (current-validity (get validity name-info))
+        (listing-amount (get listing-amount name-info))
+      )
+      ;; Validate caller is current holder
+      (asserts! (is-eq current-holder tx-sender) ERR-UNAUTHORIZED)
+      
+      ;; Prevent transfer to self
+      (asserts! (not (is-eq current-holder new-holder)) ERR-CANNOT-TRANSFER-TO-SELF)
+
+      ;; If name is listed for sale, unlist it (optional)
+      (asserts! (is-eq listing-amount u0) (err u107)) ;; Add ERR-NAME-LISTED constant
+
+      ;; Transfer name to new holder
+      (ok (map-set name-registry { name: name } {
+        holder: new-holder,
+        validity: current-validity,
+        listing-amount: u0,
+      }))
+    )
+  )
+)
+
+(define-public (transfer-name-with-history
+    (name (string-ascii 255))
+    (new-holder principal)
+  )
+  (let (
+      (transfer-id (+ (var-get transfer-counter) u1))
+      (result (try! (transfer-name name new-holder)))
+    )
+    ;; Record transfer history
+    (map-set name-transfer-history
+      { name: name, transfer-id: transfer-id }
+      {
+        from: tx-sender,
+        to: new-holder,
+        timestamp: (current-time),
+        block-height: stacks-block-height
+      }
+    )
+    (var-set transfer-counter transfer-id)
+    (ok transfer-id)
   )
 )
